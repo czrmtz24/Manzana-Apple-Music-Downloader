@@ -1,10 +1,49 @@
+import os
+import platform
 import shutil
 import subprocess
+import sys
+from pathlib import Path
 from utils import logger
 
-MP4DECRYPT = 'mp4decrypt'
-MP4BOX = 'MP4Box'
-CCEXTRACTOR = 'ccextractor'
+_BUNDLED_MP4DECRYPT = (
+    Path(__file__).resolve().parents[2]
+    / 'tools'
+    / 'mp4decrypt'
+)
+_BUNDLED_MP4BOX = (
+    Path(__file__).resolve().parents[2]
+    / 'tools'
+    / 'MP4Box'
+)
+_BUNDLED_CCE = (
+    Path(__file__).resolve().parents[2]
+    / 'tools'
+    / 'ccextractor'
+)
+MP4DECRYPT = (
+    os.fspath(_BUNDLED_MP4DECRYPT)
+    if sys.platform == 'darwin'
+    and _BUNDLED_MP4DECRYPT.is_file()
+    and os.access(_BUNDLED_MP4DECRYPT, os.X_OK)
+    else 'mp4decrypt'
+)
+MP4BOX = (
+    os.fspath(_BUNDLED_MP4BOX)
+    if sys.platform == 'darwin'
+    and platform.machine() == 'arm64'
+    and _BUNDLED_MP4BOX.is_file()
+    and os.access(_BUNDLED_MP4BOX, os.X_OK)
+    else 'MP4Box'
+)
+CCEXTRACTOR = (
+    os.fspath(_BUNDLED_CCE)
+    if sys.platform == 'darwin'
+    and platform.machine() == 'arm64'
+    and _BUNDLED_CCE.is_file()
+    and os.access(_BUNDLED_CCE, os.X_OK)
+    else 'ccextractor'
+)
 
 if not shutil.which(MP4DECRYPT):
     logger.error("Unable to find 'mp4decrypt' in PATH!", 1)

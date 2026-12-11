@@ -29,11 +29,30 @@ This will help you to understand how the Apple Music API works and how to deal w
 
 ## Required
 
-Make sure you have installed below in your PC or have added into the PATH.
+The program requires these executables:
 
+- mp4decrypt (Bento4)
 - MP4Box
-- mp4decrypt (bento4)
 - ccextractor
+
+These executables are not included in this repository. Clone the upstream
+projects and build the tools locally for your operating system and processor:
+
+- Bento4 (`mp4decrypt`): https://github.com/axiomatic-systems/Bento4
+- GPAC (`MP4Box`): https://github.com/gpac/gpac
+- CCExtractor (`ccextractor`): https://github.com/CCExtractor/ccextractor
+
+Follow each project's build instructions and use builds compatible with your
+machine; for example, Apple silicon Macs need arm64-compatible builds. On
+macOS, you can place `mp4decrypt` directly in this repository's `tools/`
+directory; Apple silicon Macs can also place `MP4Box` and `ccextractor` there.
+On other platforms, or if you do not use these locations, make all three
+executables available in your `PATH`.
+Make sure each executable's runtime dependencies are also available on your
+system. Static linking is not required if the required shared libraries are
+installed and discoverable by your operating system. However, statically linked
+builds are strongly recommended to reduce missing-library issues across
+different systems.
 
 ## Usage
 
@@ -52,6 +71,9 @@ pip install -r requirements.txt
 ```
 
 __NOTE:__ Use `python3` or `pip3` if `python` or `pip` doesn't work for you.
+
+Python and the Python packages above are still required in addition to the
+locally built executables.
 
 Now you can run the program. In first run it will create all directories that need to deal inside the program. You have to fill the things that it will ask for. Firstly, it will ask to put your Widevine device files into `device` directory.
 
