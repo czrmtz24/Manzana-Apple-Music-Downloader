@@ -17,3 +17,6 @@ AndroidKeyDump
 mediaToken
 SyncLibrary.ps1
 SyncLibrary.sh
+/tools/mp4decrypt
+/tools/MP4Box
+/tools/ccextractor

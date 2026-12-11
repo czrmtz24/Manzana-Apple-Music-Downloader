@@ -123,10 +123,28 @@ def get_config():
     con['deviceName'] = device
     con['devicePath'] = os.path.join(DEVICEDIR, device)
 
-    if not 'mediaUserToken' in con:
-        logger.info("Enter your mediaUserToken to continue...")
-        con['mediaUserToken'] = input('\n\tmediaUserToken: ')
-        print()
+    if 'mediaUserToken' in con:
+        con['mediaUserToken'] = con['mediaUserToken'].strip()
+    else:
+        # Try to load mediaUserToken from a repository-root `mediaToken` file
+        media_token_path = os.path.join(__get_path(), 'mediaToken')
+        if os.path.exists(media_token_path):
+            try:
+                with open(media_token_path, 'r') as mtf:
+                    token = mtf.read().strip()
+                if token:
+                    con['mediaUserToken'] = token
+                    logger.info(f'Loaded mediaUserToken from {media_token_path}...')
+                else:
+                    raise ValueError('mediaToken file is empty')
+            except Exception:
+                logger.info("Enter your mediaUserToken to continue...")
+                con['mediaUserToken'] = input('\n\tmediaUserToken: ').strip()
+                print()
+        else:
+            logger.info("Enter your mediaUserToken to continue...")
+            con['mediaUserToken'] = input('\n\tmediaUserToken: ').strip()
+            print()
 
     with open(CONFIGFILE, 'w+') as fp:
         fp.write(
