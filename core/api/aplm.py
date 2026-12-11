@@ -25,6 +25,13 @@ from . import playlist
 
 cons = Console()
 
+def _normalize_access_token(token):
+    token = token.strip()
+    parts = token.split(None, 1)
+    if len(parts) == 2 and parts[0].lower() == 'bearer':
+        return parts[1].strip()
+    return token
+
 class AppleMusic:
     def __init__(self):
         self.session = requests.Session()
@@ -70,33 +77,86 @@ class AppleMusic:
 
     def __check_access_token(self):
         def get_access_token():
+            # -------------------------------------------------------------------------
+            # Apple Music now blocks automated requests to music.apple.com (HTTP 403),
+            # so the token can no longer be scraped automatically.
+            #
+            # HOW TO GET YOUR TOKEN:
+            #   1. Open https://music.apple.com in Chrome/Firefox and log in
+            #   2. Open DevTools (F12) → Network tab
+            #   3. Play any song or browse any page to trigger API requests
+            #   4. Filter requests by "amp-api" in the search bar
+            #   5. Click any request → Headers → find "Authorization"
+            #   6. Copy the value that starts with "eyJ" (everything after "Bearer ")
+            #   7. Paste the value when prompted if automatic retrieval fails
+            #
+            # The token expires periodically and must then be replaced.
+            # -------------------------------------------------------------------------
+            # Attempt to scrape token from Apple Music web player as fallback
             logger.info("Fetching accessToken from web...")
-            r = requests.get('https://music.apple.com/us/browse')
-            c = BeautifulSoup(r.text, "html.parser")
-            js = c.find(
-                "script",
-                attrs={
-                    'type': 'module',
-                    'crossorigin': True,
-                    'src': True
-                }
-            ).get('src')
-            r = requests.get(f'https://music.apple.com{js}')
-            at = re.search('(?=eyJh)(.*?)(?=")', r.text).group(1)
-            logger.debug(f'access-token: {at}')
+            try:
+                r = requests.get(
+                    'https://music.apple.com/us/browse',
+                    headers={
+                        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+                        'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                        'accept-language': 'en-US,en;q=0.9',
+                    },
+                    timeout=10
+                )
+                if r.status_code == 200:
+                    c = BeautifulSoup(r.text, "html.parser")
+                    script_tag = c.find("script", attrs={'type': 'module', 'crossorigin': True, 'src': True})
+                    if script_tag:
+                        js_url = script_tag.get('src')
+                        js = requests.get(f'https://music.apple.com{js_url}', timeout=10)
+
+                        match = re.search(r'Ua\s*=\s*"(eyJ0[^"]+)"', r.text)
+
+                        if not match:
+                            match = re.search(r'(eyJh[^"]+)', r.text)
+
+                        if not match:
+                            raise RuntimeError("Unable to find Apple Music accessToken")
+
+                        at = match.group(1)
+                        
+            except Exception as e:
+                logger.debug(f"Web scrape attempt failed: {e}")
+
+            logger.info("""Automatic access-token retrieval failed; enter a fresh authorization token.
+# HOW TO GET YOUR TOKEN:
+#   1. Open https://music.apple.com in Chrome/Firefox and log in
+#   2. Open DevTools (F12) → Network tab
+#   3. Play any song or browse any page to trigger API requests
+#   4. Filter requests by "amp-api" in the search bar
+#   5. Click any request → Headers → find "Authorization"
+#   6. Copy the value that starts with "eyJ" (everything after "Bearer ")
+#   7. Paste the value when prompted if automatic retrieval fails
+#
+# The token expires periodically and must then be replaced.""")
+            at = _normalize_access_token(
+                input("Paste the Apple Music access token: ")
+            )
+            if not at:
+                raise ValueError("An Apple Music access token is required.")
             return at
-        
+
         at = config.get('accessToken')
         if at:
+            normalized_at = _normalize_access_token(at)
+            if normalized_at != at:
+                config.set('accessToken', normalized_at)
+            at = normalized_at
             logger.info("Checking accessToken...")
             self.session.headers['authorization'] = f'Bearer {at}'
             r = self.session.get("https://amp-api.music.apple.com/v1/catalog/us/songs/1450330685")
-            if r.text == "":
+            if r.status_code != 200:
                 logger.error("accessToken is expired!")
                 at = get_access_token()
                 self.session.headers['authorization'] = f'Bearer {at}'
                 config.set('accessToken', at)
-            else: logger.debug(f'accessToken is working! access-token: {at}')
+            else: logger.debug('accessToken is working!')
         else:
             at = get_access_token()
             self.session.headers['authorization'] = f'Bearer {at}'
@@ -162,13 +222,13 @@ class AppleMusic:
             r = json.loads(r.text)
             self.storefront = r["data"][0]["id"]
             self.language = self.__get_language(r["data"][0]["attributes"], sl)
-            logger.debug(f"mediaUserToken is working! mediaUserToken: {mut}")
+            logger.debug("mediaUserToken is working")
             self.session.headers['accept-language'] = f'{self.language},en;q=0.9'
         else:
             logger.error("Your mediaUserToken is invalid! Enter again to continue...")
             config.delete('mediaUserToken')
             config.delete('storeLang')
-            mut = input("\n\tmediaUserToken: "); print()
+            mut = input("\n\tmediaUserToken: ").strip(); print()
             config.set('mediaUserToken', mut)
             self.__check_media_user_token()
 
